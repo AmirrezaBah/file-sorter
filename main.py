@@ -155,7 +155,7 @@ def confirm_and_sort():
         formats.append(formats_listbox.get(index))
     if folder_path == "":
         messagebox.showerror(title = "No Folder Selected.",
-                             message = "Please Selecte a folder First.")
+                             message = "Please Select a folder First.")
         return
     else:
         new_folder_name = os.path.basename(folder_path)
