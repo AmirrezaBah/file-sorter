@@ -46,7 +46,7 @@ def show_instructions():
                                   "Choose the Formats (Extensions) On Which You'd Like the Sorting to be Done"
                                   " and Click on Confirm & Sort. "
                                   "The Sorted Folder will be Saved on your Desktop"
-                                  "(The Original Folder Will not be Affected).\n\n"
+                                  " (The Original Folder Will not be Affected).\n\n"
                                   " (Tip: Choose Extension(s) "
                                   "that Most of the Files inside the Selected Folder Match For Better Sorting.)")
 
