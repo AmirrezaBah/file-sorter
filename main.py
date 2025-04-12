@@ -142,7 +142,7 @@ def confirm_and_sort():
         formats.append(formats_listbox.get(index))
     if folder_path == "":
         messagebox.showerror(title = "No Folder Selected.",
-                             message = "Please Selected a folder First.")
+                             message = "Please Selecte a folder First.")
         return
     else:
         new_folder_name = os.path.basename(folder_path)
@@ -152,9 +152,12 @@ def confirm_and_sort():
             return
         elif formats and sort_method != 2:
             disable_buttons()
-            if sort_method == 1:
+            if sort_method == 1 or sort_method == 3:
                 #Create Sorted Folder
-                new_folder_create_path = os.path.join(desktop_path, f"Sorted-{new_folder_name}-Extension_Only")
+                if sort_method == 1:
+                    new_folder_create_path = os.path.join(desktop_path, f"Sorted-{new_folder_name}-Extension_Only")
+                else:
+                    new_folder_create_path = os.path.join(desktop_path, f"Sorted-{new_folder_name}-Extension_Date")
                 os.makedirs(new_folder_create_path, exist_ok = True)
                 #Create Nested Folders  in Sorted Folder
                 for extension in formats:
@@ -177,15 +180,32 @@ def confirm_and_sort():
                         folder_name = os.path.basename(instance_inside_folder_path)
                         folder_to_place_folder_path = os.path.join(new_folder_create_path, folder_name)
                         shutil.copytree(instance_inside_folder_path, folder_to_place_folder_path)
-                messagebox.showinfo(title = "Sorting Successful",
-                                    message = f"Sorted Folder Saved at:\n\n"
-                                              f"{new_folder_create_path}")
-                enable_buttons()
-
-            elif sort_method == 3:
-                print(f"Selected Formats: {formats}")
-                print(f"Sort Method: {sort_method}")
-
+                if sort_method == 1:
+                    messagebox.showinfo(title = "Sorting Successful",
+                                        message = f"Sorted Folder Saved at:\n\n"
+                                                  f"{new_folder_create_path}")
+                    enable_buttons()
+                    return
+                elif sort_method == 3:
+                    for nested_folder in os.listdir(new_folder_create_path):
+                        nested_folder_path = os.path.join(new_folder_create_path, nested_folder)
+                        for instance in os.listdir(nested_folder_path):
+                            instance_inside_folder_path = os.path.join(nested_folder_path, instance)
+                            creation_date = os.path.getctime(instance_inside_folder_path)
+                            epoch_to_date_format = str(dt.datetime.fromtimestamp(creation_date).date())
+                            date_nested_folder_path = os.path.join(nested_folder_path, epoch_to_date_format)
+                            os.makedirs(date_nested_folder_path, exist_ok = True)
+                            if os.path.isfile(instance_inside_folder_path):
+                                shutil.move(instance_inside_folder_path, date_nested_folder_path)
+                            elif os.path.isdir(instance_inside_folder_path):
+                                folder_name = os.path.basename(instance_inside_folder_path)
+                                folder_to_place_folder_path = os.path.join(date_nested_folder_path, folder_name)
+                                shutil.copytree(instance_inside_folder_path, folder_to_place_folder_path)
+                    messagebox.showinfo(title="Sorting Successful",
+                                        message=f"Sorted Folder Saved at:\n\n"
+                                                f"{new_folder_create_path}")
+                    enable_buttons()
+                    return
         elif sort_method == 2 and formats == []:
             disable_buttons()
             new_folder_create_path = os.path.join(desktop_path, f"Sorted-{new_folder_name}-Date_Only")
@@ -197,16 +217,16 @@ def confirm_and_sort():
                 epoch_to_date_format = str(dt.datetime.fromtimestamp(creation_date).date())
                 date_folder_name = os.path.join(new_folder_create_path, epoch_to_date_format)
                 os.makedirs(date_folder_name, exist_ok=True)
-                folder_to_place_path = os.path.join(new_folder_create_path, epoch_to_date_format)
                 if os.path.isfile(instance_inside_folder_path):
-                    shutil.copy(instance_inside_folder_path, folder_to_place_path)
+                    shutil.copy(instance_inside_folder_path, date_folder_name)
                 elif os.path.isdir(instance_inside_folder_path):
                     folder_name = os.path.basename(instance_inside_folder_path)
-                    folder_to_place_folder_path = os.path.join(folder_to_place_path, folder_name)
+                    folder_to_place_folder_path = os.path.join(date_folder_name, folder_name)
                     shutil.copytree(instance_inside_folder_path, folder_to_place_folder_path)
             messagebox.showinfo(title="Sorting Successful",
                                 message=f"Sorted Folder Saved at:\n\n"
                                         f"{new_folder_create_path}")
+    enable_buttons()
 
 #Confirm and Sort Button
 confirm_and_sort_button = tk.Button(text = "Confirm & Sort",
