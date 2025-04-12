@@ -3,9 +3,18 @@ from tkinter import filedialog, messagebox
 import os
 
 #Constants
-BUTTON_FONT = ("Segoe UI", 14, "bold")
+BUTTON_FONT = ("Calibri", 14)
+LABEL_FONT = ("Calibri", 16)
+LISTBOX_FONT = ("Calibri", 12)
 ROOT_BACKGROUND = "#F2EFE7"
 BUTTON_COLOR = "#9ACBD0"
+LISTBOX_COLOR = "#48A6A7"
+COMMON_FILE_TYPES = [
+    ".txt", ".pdf", ".docx", ".xlsx", ".csv", ".json", ".xml", ".yaml",
+    ".py", ".sh", ".js", ".html", ".css",
+    ".jpg", ".png", ".mp3", ".mp4",
+    ".log", ".ini", ".env", ".zip"
+]
 
 #Global Variables
 folder_path = ""
@@ -44,8 +53,22 @@ select_folder_button = tk.Button(text = "Select Folder", font = BUTTON_FONT,
                                  width = 15, command = select_folder)
 select_folder_button.grid(column = 1, row = 0, pady = 10, padx = 10)
 
-for i in range (3):
-    check = tk.Checkbutton(text = i)
-    check.grid(column = 2, row = i)
+#Formats Label
+formats_label = tk.Label(text = "Formats:", font = LABEL_FONT,
+                         bg = ROOT_BACKGROUND, highlightthickness = 0)
+formats_label.grid(column = 0, row = 1, padx = 10, pady = 10, sticky = "w")
+
+#Formats Listbox
+formats_listbox = tk.Listbox(selectmode = "multiple", font = LISTBOX_FONT,
+                             relief = "sunken", bg = LISTBOX_COLOR,
+                             highlightthickness = 0)
+formats_listbox.grid(column = 0, row = 2)
+formats_listbox.insert(0, *COMMON_FILE_TYPES)
+
+scrollbar = tk.Scrollbar(root, orient="vertical")
+scrollbar.config(command=formats_listbox.yview)
+scrollbar.grid(column=0, row=2, sticky="nse")
+
+formats_listbox.config(yscrollcommand=scrollbar.set)
 
 root.mainloop()
