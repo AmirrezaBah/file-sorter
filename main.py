@@ -34,7 +34,20 @@ root.config(width = 800, height = 400, bg = ROOT_BACKGROUND,
 #Show Instructions Command
 def show_instructions():
     messagebox.showinfo(title = "Instructions",
-                        message = "First, Select a Folder Using the Select Folder Button.")
+                        message = "First, Select a Folder Using the Select Folder Button.\n"
+                                  "Afterwards, Choose the method Based on Which "
+                                  "You would Like Your Files Sorted:\n\n"
+                                  "   1. Extension Only: Group Files Only Based on Their Extension\n"
+                                  "   2. Date Only: Group Files Only Based on Their Creation Date\n"
+                                  "   3. Extension & Date: "
+                                  "Group Files Firstly Based on Their Extension and Then "
+                                  "Based on Their Creation Date.\n\n"
+                                  "Finally, If Your Method Needs so, "
+                                  "Choose the Formats (Extensions) On Which You'd Like the Sorting to be Done"
+                                  " and Click on Confirm & Sort. "
+                                  "The Sorted Folder will be Saved on your Desktop.\n\n"
+                                  " (Tip: Choose Extension(s) "
+                                  "that Most of the Files inside the Selected Folder Match For Better Sorting.)")
 
 #Instructions Button
 instructions_button = tk.Button(text = "Instructions", font = BUTTON_FONT,
