@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox, IntVar
 import os
+import shutil
 
 #Constants
 BUTTON_FONT = ("Calibri", 14)
@@ -8,7 +9,8 @@ LABEL_FONT = ("Calibri", 16)
 LISTBOX_RADIOBUTTON_FONT = ("Calibri", 12)
 ROOT_BACKGROUND = "#F2EFE7"
 BUTTON_COLOR = "#9ACBD0"
-LISTBOX_COLOR = "#48A6A7"
+LISTBOX_COLOR = "#B5FCCD"
+CONFIRM_BUTTON_COLOR = "#48A6A7"
 COMMON_FILE_TYPES = [
     ".txt", ".pdf", ".docx", ".xlsx", ".csv", ".json", ".xml", ".yaml",
     ".py", ".sh", ".js", ".html", ".css",
@@ -18,8 +20,9 @@ COMMON_FILE_TYPES = [
 
 #Global Variables
 folder_path = ""
-formats = None
+formats = []
 sort_method = None
+desktop_path = os.getenv("DESKTOP_PATH")
 
 #Initialize Root
 root = tk.Tk()
@@ -47,7 +50,8 @@ def select_folder():
                              message = "Please Upload a Folder to Continue.")
         return
     else:
-        print("Success")
+        messagebox.showinfo(title = "Folder Selection Successful",
+                            message = "Please Proceed to the Next Steps.")
 
 #Select Folder Button
 select_folder_button = tk.Button(text = "Select Folder", font = BUTTON_FONT,
@@ -64,19 +68,24 @@ formats_label.grid(column = 0, row = 1, padx = 10, pady = 10, sticky = "w")
 formats_listbox = tk.Listbox(selectmode = "multiple", font = LISTBOX_RADIOBUTTON_FONT,
                              relief = "sunken", bg = LISTBOX_COLOR,
                              highlightthickness = 0)
-formats_listbox.grid(column = 0, row = 2, rowspan = 5)
+formats_listbox.grid(column = 0, row = 2, rowspan = 6)
 formats_listbox.insert(0, *COMMON_FILE_TYPES)
 
 #Listbox ScrollBar
 scrollbar = tk.Scrollbar(root, orient="vertical")
 scrollbar.config(command=formats_listbox.yview)
-scrollbar.grid(column=0, row=2, rowspan = 5, sticky="nse")
+scrollbar.grid(column=0, row=2, rowspan = 6, sticky="nse")
 formats_listbox.config(yscrollcommand=scrollbar.set)
 
 #Sorting Query Label
 sorting_query_label = tk.Label(text = "Sort Files Based on:", font = LABEL_FONT,
                                bg = ROOT_BACKGROUND, highlightthickness = 0)
 sorting_query_label.grid(column = 1, row = 3, sticky = "w", padx = 10)
+
+#Change Sorting Method Function
+def set_sorting_method():
+    global sort_method
+    sort_method = int(sort_var.get())
 
 #Vraible to Determine What Radio Button the User Checked
 sort_var = IntVar()
@@ -86,24 +95,98 @@ sort_on_file_extension_only_radiobutton = tk.Radiobutton(text = "Only File Exten
                                                          highlightthickness = 0,
                                                          bg = ROOT_BACKGROUND,
                                                          variable = sort_var,
-                                                         value = "Extension_Only")
+                                                         value = 1,
+                                                         command = set_sorting_method)
 sort_on_file_extension_only_radiobutton.grid(column = 1, row = 4, sticky = "w",
                                              padx = 10)
+
 sort_on_date_only_radiobutton = tk.Radiobutton(text = "Only Creation Date",
                                                font = LISTBOX_RADIOBUTTON_FONT,
                                                bg = ROOT_BACKGROUND,
                                                variable = sort_var,
-                                               value = "Date_Only",
-                                               highlightthickness = 0)
+                                               value = 2,
+                                               highlightthickness = 0,
+                                               command = set_sorting_method)
 sort_on_date_only_radiobutton.grid(column = 1, row = 5, sticky = "w",
                                              padx = 10)
+
 sort_on_date_and_extension_radiobutton = tk.Radiobutton(text = "Extension + Date",
                                                         font = LISTBOX_RADIOBUTTON_FONT,
                                                         bg = ROOT_BACKGROUND,
                                                         variable = sort_var,
-                                                        value = "Date_Extension",
-                                                        highlightthickness = 0)
+                                                        value = 3,
+                                                        highlightthickness = 0,
+                                                        command = set_sorting_method)
 sort_on_date_and_extension_radiobutton.grid(column = 1, row = 6, sticky = "w",
                                             padx = 10)
+
+#Disable Buttons During Process Function:
+def disable_buttons():
+    instructions_button.config(state = "disabled")
+    select_folder_button.config(state = "disabled")
+    confirm_and_sort_button.config(state = "disabled")
+
+#Confirm and Sort Function
+def confirm_and_sort():
+    global formats, folder_path
+    formats.clear()
+    selected_formats_indices = formats_listbox.curselection()
+    for index in selected_formats_indices:
+        formats.append(formats_listbox.get(index))
+    if folder_path == "":
+        messagebox.showerror(title = "No Folder Selected.",
+                             message = "Please Selected a folder First.")
+        return
+    else:
+        new_folder_name = os.path.basename(folder_path)
+        if sort_method != 2 and formats == []:
+            messagebox.showerror(title = "No Formats Selected",
+                                 message = "Please Select Sorting Formats or Change Sorting Method.")
+            return
+        elif formats and sort_method != 2:
+            disable_buttons()
+            if sort_method == 1:
+                #Create Sorted Folder
+                new_folder_create_path = os.path.join(desktop_path, f"Sorted-{new_folder_name}")
+                os.makedirs(new_folder_create_path, exist_ok = True)
+                #Create Nested Folders  in Sorted Folder
+                for extension in formats:
+                    extension_folder_name = os.path.join(new_folder_create_path, extension.split(".")[1].upper())
+                    os.makedirs(extension_folder_name, exist_ok = True)
+                miscellaneous_folder = os.path.join(new_folder_create_path, "Miscellaneous")
+                os.makedirs(miscellaneous_folder, exist_ok = True)
+                #Organize Files
+                for instance in os.listdir(folder_path):
+                    instance_inside_folder_path = os.path.join(folder_path, instance)
+                    if os.path.isfile(instance_inside_folder_path):
+                        filename, file_extension = os.path.splitext(instance_inside_folder_path)
+                        #If File Extension Mentioned, Place file in Folder and if Not, Place it in Miscellaneous
+                        if file_extension in formats:
+                            folder_to_place_file_path = os.path.join(new_folder_create_path, file_extension.split(".")[1].upper())
+                            shutil.copy(instance_inside_folder_path, folder_to_place_file_path)
+                        else:
+                            shutil.copy(instance_inside_folder_path, miscellaneous_folder)
+                    else:
+                        folder_name = os.path.basename(instance_inside_folder_path)
+                        folder_to_place_folder_path = os.path.join(new_folder_create_path, folder_name)
+                        shutil.copytree(instance_inside_folder_path, folder_to_place_folder_path)
+
+
+
+
+            elif sort_method == 3:
+                print(f"Selected Formats: {formats}")
+                print(f"Sort Method: {sort_method}")
+
+        elif sort_method == 2 and formats == []:
+            disable_buttons()
+            print(f"Selected Formats: {formats}")
+            print(f"Sort Method: {sort_method}")
+
+#Confirm and Sort Button
+confirm_and_sort_button = tk.Button(text = "Confirm & Sort",
+                                    font = BUTTON_FONT, relief = "raised", border = 4,
+                                    bg = CONFIRM_BUTTON_COLOR, command = confirm_and_sort)
+confirm_and_sort_button.grid(column = 1, row = 7, padx = 10, pady = 10, sticky = "w")
 
 root.mainloop()
