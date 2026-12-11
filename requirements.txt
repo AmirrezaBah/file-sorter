@@ -1,0 +1,2 @@
+# No third-party Python packages are required.
+# Tkinter is a system/Python-installation component, not a pip dependency.
