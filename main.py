@@ -1,8 +1,8 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox, IntVar
 import os
-import shutil
-import datetime as dt
+from pathlib import Path
+from sorter import sort_folder
 
 #Constants
 BUTTON_FONT = ("Calibri", 14)
@@ -23,7 +23,9 @@ COMMON_FILE_TYPES = [
 folder_path = ""
 formats = []
 sort_method = None
-desktop_path = os.getenv("DESKTOP_PATH")
+desktop_path = Path(os.getenv('DESKTOP_PATH') or Path.home() / 'Desktop')
+if not desktop_path.is_dir():
+    desktop_path = Path.home()
 
 #Initialize Root
 root = tk.Tk()
@@ -33,23 +35,19 @@ root.config(width = 800, height = 400, bg = ROOT_BACKGROUND,
 
 #Show Instructions Command
 def show_instructions():
-    messagebox.showinfo(title = "Instructions",
-                        message = "First, Select a Folder Using the Select Folder Button.\n"
-                                  "Afterwards, Choose the method Based on Which "
-                                  "You would Like Your Files Sorted:\n\n"
-                                  "   1. Extension Only: Group Files Only Based on Their Extension\n"
-                                  "   2. Date Only: Group Files Only Based on Their Creation Date\n"
-                                  "   3. Extension & Date: "
-                                  "Group Files Firstly Based on Their Extension and Then "
-                                  "Based on Their Creation Date.\n\n"
-                                  "Finally, If Your Method Needs so, "
-                                  "Choose the Formats (Extensions) On Which You'd Like the Sorting to be Done"
-                                  " and Click on Confirm & Sort. "
-                                  "The Sorted Folder will be Saved on your Desktop"
-                                  " (The Original Folder Will not be Affected).\n\n"
-                                  " (Tip: Choose Extension(s) "
-                                  "that Most of the Files inside the Selected Folder Match For Better Sorting.)")
-
+    messagebox.showinfo(
+        title="Instructions",
+        message="Select a source folder and a sorting method.\n\n"
+                "1. Extension Only: Group files by their selected extensions.\n"
+                "2. Date Only: Group entries by their original file dates.\n"
+                "3. Extension & Date: Group files by extension, then date.\n\n"
+                "Select formats for methods 1 and 3. Other files go to Miscellaneous. "
+                "Subfolders are copied intact; extension-based methods place them in Folders.\n\n"
+                "Click Confirm & Sort and select an output location outside the source. "
+                "A new sorted copy is created; the original is not moved or deleted. "
+                "Dates use creation time when available, otherwise modification time. "
+                "Symbolic links and directory junctions are skipped.")
+ 
 #Instructions Button
 instructions_button = tk.Button(text = "Instructions", font = BUTTON_FONT,
                                 relief = "raised", border = 4, bg = BUTTON_COLOR,
@@ -59,14 +57,10 @@ instructions_button.grid(column = 0, row = 0, pady = 10, padx = 10)
 #Select Folder Function
 def select_folder():
     global folder_path
-    folder_path = filedialog.askdirectory(mustexist = True)
-    if folder_path == "":
-        messagebox.showerror(title = "No Folder Selected",
-                             message = "Please Upload a Folder to Continue.")
-        return
-    else:
-        messagebox.showinfo(title = "Folder Selection Successful",
-                            message = "Please Proceed to the Next Steps.")
+    selected = filedialog.askdirectory(mustexist=True)
+    if selected:
+        folder_path = selected
+        messagebox.showinfo(title="Folder Selected", message=folder_path)
 
 #Select Folder Button
 select_folder_button = tk.Button(text = "Select Folder", font = BUTTON_FONT,
@@ -80,7 +74,7 @@ formats_label = tk.Label(text = "Formats:", font = LABEL_FONT,
 formats_label.grid(column = 0, row = 1, padx = 10, pady = 10, sticky = "w")
 
 #Formats Listbox
-formats_listbox = tk.Listbox(selectmode = "multiple", font = LISTBOX_RADIOBUTTON_FONT,
+formats_listbox = tk.Listbox(selectmode = "multiple", exportselection=False, font = LISTBOX_RADIOBUTTON_FONT,
                              relief = "sunken", bg = LISTBOX_COLOR,
                              highlightthickness = 0)
 formats_listbox.grid(column = 0, row = 2, rowspan = 6)
@@ -115,7 +109,7 @@ sort_on_file_extension_only_radiobutton = tk.Radiobutton(text = "Only File Exten
 sort_on_file_extension_only_radiobutton.grid(column = 1, row = 4, sticky = "w",
                                              padx = 10)
 
-sort_on_date_only_radiobutton = tk.Radiobutton(text = "Only Creation Date",
+sort_on_date_only_radiobutton = tk.Radiobutton(text = "Only File Date",
                                                font = LISTBOX_RADIOBUTTON_FONT,
                                                bg = ROOT_BACKGROUND,
                                                variable = sort_var,
@@ -149,98 +143,37 @@ def enable_buttons():
 
 #Confirm and Sort Function
 def confirm_and_sort():
-    global formats, folder_path
-    formats.clear()
-    selected_formats_indices = formats_listbox.curselection()
-    for index in selected_formats_indices:
-        formats.append(formats_listbox.get(index))
-    if folder_path == "":
-        messagebox.showerror(title = "No Folder Selected.",
-                             message = "Please Select a folder First.")
+    global formats
+    formats = [formats_listbox.get(index) for index in formats_listbox.curselection()]
+    if not folder_path:
+        messagebox.showerror("No Folder Selected", "Select a source folder first.")
         return
+    if sort_method not in (1, 2, 3):
+        messagebox.showerror("No Sorting Method", "Select a sorting method first.")
+        return
+    if sort_method != 2 and not formats:
+        messagebox.showerror("No Formats Selected", "Select at least one file extension.")
+        return
+
+    destination = filedialog.askdirectory(
+        title="Choose where to save the sorted copy",
+        initialdir=str(desktop_path), mustexist=True)
+    if not destination:
+        return
+
+    disable_buttons()
+    root.update_idletasks()
+    try:
+        output, skipped = sort_folder(folder_path, destination, sort_method, formats)
+    except (OSError, ValueError, OverflowError) as error:
+        messagebox.showerror("Sorting Failed", str(error))
     else:
-        new_folder_name = os.path.basename(folder_path)
-        if sort_method != 2 and formats == []:
-            messagebox.showerror(title = "No Formats Selected",
-                                 message = "Please Select Sorting Formats or Change Sorting Method.")
-            return
-        elif formats and sort_method != 2:
-            disable_buttons()
-            if sort_method == 1 or sort_method == 3:
-                #Create Sorted Folder
-                if sort_method == 1:
-                    new_folder_create_path = os.path.join(desktop_path, f"Sorted-{new_folder_name}-Extension_Only")
-                else:
-                    new_folder_create_path = os.path.join(desktop_path, f"Sorted-{new_folder_name}-Extension_Date")
-                os.makedirs(new_folder_create_path, exist_ok = True)
-                #Create Nested Folders  in Sorted Folder
-                for extension in formats:
-                    extension_folder_name = os.path.join(new_folder_create_path, extension.split(".")[1].upper())
-                    os.makedirs(extension_folder_name, exist_ok = True)
-                miscellaneous_folder = os.path.join(new_folder_create_path, "Miscellaneous")
-                os.makedirs(miscellaneous_folder, exist_ok = True)
-                #Organize Files
-                for instance in os.listdir(folder_path):
-                    instance_inside_folder_path = os.path.join(folder_path, instance)
-                    if os.path.isfile(instance_inside_folder_path):
-                        filename, file_extension = os.path.splitext(instance_inside_folder_path)
-                        #If File Extension Mentioned, Place file in Folder and if Not, Place it in Miscellaneous
-                        if file_extension in formats:
-                            folder_to_place_file_path = os.path.join(new_folder_create_path, file_extension.split(".")[1].upper())
-                            shutil.copy(instance_inside_folder_path, folder_to_place_file_path)
-                        else:
-                            shutil.copy(instance_inside_folder_path, miscellaneous_folder)
-                    else:
-                        folder_name = os.path.basename(instance_inside_folder_path)
-                        folder_to_place_folder_path = os.path.join(new_folder_create_path, folder_name)
-                        shutil.copytree(instance_inside_folder_path, folder_to_place_folder_path)
-                if sort_method == 1:
-                    messagebox.showinfo(title = "Sorting Successful",
-                                        message = f"Sorted Folder Saved at:\n\n"
-                                                  f"{new_folder_create_path}")
-                    enable_buttons()
-                    return
-                elif sort_method == 3:
-                    for nested_folder in os.listdir(new_folder_create_path):
-                        nested_folder_path = os.path.join(new_folder_create_path, nested_folder)
-                        for instance in os.listdir(nested_folder_path):
-                            instance_inside_folder_path = os.path.join(nested_folder_path, instance)
-                            creation_date = os.path.getctime(instance_inside_folder_path)
-                            epoch_to_date_format = str(dt.datetime.fromtimestamp(creation_date).date())
-                            date_nested_folder_path = os.path.join(nested_folder_path, epoch_to_date_format)
-                            os.makedirs(date_nested_folder_path, exist_ok = True)
-                            if os.path.isfile(instance_inside_folder_path):
-                                shutil.move(instance_inside_folder_path, date_nested_folder_path)
-                            elif os.path.isdir(instance_inside_folder_path):
-                                folder_name = os.path.basename(instance_inside_folder_path)
-                                folder_to_place_folder_path = os.path.join(date_nested_folder_path, folder_name)
-                                shutil.copytree(instance_inside_folder_path, folder_to_place_folder_path)
-                    messagebox.showinfo(title="Sorting Successful",
-                                        message=f"Sorted Folder Saved at:\n\n"
-                                                f"{new_folder_create_path}")
-                    enable_buttons()
-                    return
-        elif sort_method == 2 and formats == []:
-            disable_buttons()
-            new_folder_create_path = os.path.join(desktop_path, f"Sorted-{new_folder_name}-Date_Only")
-            os.makedirs(new_folder_create_path, exist_ok=True)
-            #Get Creation Dates
-            for instance in os.listdir(folder_path):
-                instance_inside_folder_path = os.path.join(folder_path, instance)
-                creation_date = os.path.getctime(instance_inside_folder_path)
-                epoch_to_date_format = str(dt.datetime.fromtimestamp(creation_date).date())
-                date_folder_name = os.path.join(new_folder_create_path, epoch_to_date_format)
-                os.makedirs(date_folder_name, exist_ok=True)
-                if os.path.isfile(instance_inside_folder_path):
-                    shutil.copy(instance_inside_folder_path, date_folder_name)
-                elif os.path.isdir(instance_inside_folder_path):
-                    folder_name = os.path.basename(instance_inside_folder_path)
-                    folder_to_place_folder_path = os.path.join(date_folder_name, folder_name)
-                    shutil.copytree(instance_inside_folder_path, folder_to_place_folder_path)
-            messagebox.showinfo(title="Sorting Successful",
-                                message=f"Sorted Folder Saved at:\n\n"
-                                        f"{new_folder_create_path}")
-    enable_buttons()
+        message = f"Sorted folder saved at:\n\n{output}"
+        if skipped:
+            message += f"\n\nSkipped {skipped} top-level link(s) or unsupported entries."
+        messagebox.showinfo("Sorting Successful", message)
+    finally:
+        enable_buttons()
 
 #Confirm and Sort Button
 confirm_and_sort_button = tk.Button(text = "Confirm & Sort",
